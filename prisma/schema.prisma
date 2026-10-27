@@ -304,5 +304,75 @@ model BoardMember {
   @@index([orderIndex])
 }
 
+model Athlete {
+  id              String                 @id @default(uuid())
+  nik             String?                @unique // NIK KTP / KIA (16 Digit) - unik jika diisi
+  name            String                 // Nama Lengkap (Wajib)
+  gender          String?                @default("Laki-laki") // "Laki-laki" | "Perempuan"
+  birthPlace      String?                // Tempat Lahir
+  birthDate       DateTime?              // Tanggal Lahir
+  address         String?                // Alamat Lengkap
+  phone           String?                // Kontak WA/Telp
+  caborCode       String?                // Kode Cabor e.g. "IPSI", "FORKI"
+  caborName       String?                // Nama Cabor e.g. "Pencak Silat"
+  photo           String?                // Foto Resmi Rasio 2:3
+  ktpDoc          String?                // Dokumen KTP / KIA (PDF / Gambar)
+  kkDoc           String?                // Dokumen Kartu Keluarga (PDF / Gambar)
+  isStudent       Boolean                @default(false) // Jika masih sekolah
+  schoolName      String?                // Asal Sekolah
+  studentCardDoc  String?                // Dokumen Kartu Pelajar
+  schoolLetterDoc String?                // Surat Keterangan / Izin dari Sekolah
+  bloodType       String?                // Golongan Darah (A, B, AB, O)
+  height          Int?                   // Tinggi Badan (cm)
+  weight          Int?                   // Berat Badan (kg)
+  status          String                 @default("Aktif") // "Aktif", "Nonaktif"
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  participations  AthleteParticipation[]
+
+  @@index([nik])
+  @@index([caborCode])
+  @@index([name])
+}
+
+model AthleteEvent {
+  id             String                 @id @default(uuid())
+  name           String                 // e.g. "Porprov", "Popda", "Kejurda"
+  year           Int                    // e.g. 2026
+  slug           String                 @unique // e.g. "porprov-2026"
+  fullName       String?                // e.g. "Pekan Olahraga Provinsi Bengkulu X Tahun 2026"
+  location       String?                // e.g. "Kabupaten Bengkulu"
+  startDate      DateTime?
+  endDate        DateTime?
+  status         String                 @default("Active") // "Active", "Completed", "Archived"
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  participations AthleteParticipation[]
+
+  @@unique([name, year])
+  @@index([year])
+  @@index([name])
+}
+
+model AthleteParticipation {
+  id                 String       @id @default(uuid())
+  athleteId          String
+  athlete            Athlete      @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  eventId            String
+  event              AthleteEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  caborCode          String       // e.g. "IPSI"
+  caborName          String       // e.g. "Pencak Silat"
+  categories         String[]     @default([]) // Perlombaan yang diikuti (Bisa lebih dari 1)
+  verificationStatus String       @default("Lengkap") // "Lengkap", "Perlu Perbaikan", "Terverifikasi", "Pending"
+  registrationNumber String?      // Nomor dada / ID registrasi kontingen
+  notes              String?      // Catatan verifikasi
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([athleteId, eventId])
+  @@index([eventId, caborCode])
+  @@index([caborCode])
+}
+
 
 

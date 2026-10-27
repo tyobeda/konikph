@@ -20,6 +20,7 @@ import {
   Bell,
   Newspaper,
   Award,
+  FolderCheck,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -57,6 +58,7 @@ export default function AdminLayout({
     { label: 'Dashboard Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Analisis Pengunjung', href: '/admin/analytics', icon: BarChart3 },
     { label: 'Profil & Pengurus', href: '/admin/profil', icon: Award },
+    { label: 'File & Berkas Atlet', href: '/admin/atlet', icon: FolderCheck },
     { label: 'Kelola Berita', href: '/admin/berita', icon: Newspaper },
     { label: 'Kelola Karya', href: '/admin/artworks', icon: ImageIcon },
     { label: 'Pengguna / Kreator', href: '/admin/creators', icon: Users },
