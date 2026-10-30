@@ -3,7 +3,7 @@ import { Metadata } from 'next';
 import TwibbonDetailContent from './TwibbonDetailContent';
 import { getTwibbonBySlugOrId } from '@/actions/twibbon';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id: slugOrId } = await params;
   const twibbon = await prisma.twibbonFrame.findFirst({
     where: {
@@ -84,7 +84,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function TwibbonDetailPage({ params }: { params: { id: string } }) {
+export default async function TwibbonDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const res = await getTwibbonBySlugOrId(id);
   const initialTwibbon = res?.success && res.data ? res.data : null;

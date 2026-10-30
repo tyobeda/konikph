@@ -2,7 +2,7 @@ import prisma from '@/lib/prisma';
 import { Metadata } from 'next';
 import ArtworkDetailContent from './ArtworkDetailContent';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id: slugOrId } = await params;
   const artwork = await prisma.artwork.findFirst({
     where: {

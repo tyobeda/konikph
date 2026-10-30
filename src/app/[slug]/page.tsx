@@ -5,7 +5,7 @@ import { Footer } from '@/components/Footer';
 import { Metadata } from 'next';
 import RootPageContent from './RootPageContent';
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const page = await prisma.customPage.findFirst({
     where: { slug: { equals: slug, mode: 'insensitive' }, published: true, useRootPath: true },
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function RootCustomPageRenderer({ params }: { params: { slug: string } }) {
+export default async function RootCustomPageRenderer({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
   const page = await prisma.customPage.findFirst({

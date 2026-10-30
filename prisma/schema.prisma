@@ -374,5 +374,73 @@ model AthleteParticipation {
   @@index([caborCode])
 }
 
+// ==========================================
+// MANAJEMEN SURAT (LETTER MANAGEMENT)
+// ==========================================
+
+model LetterKop {
+  id               String    @id @default(uuid())
+  name             String    // Nama Template, e.g. "Kop Resmi KONI Kab. Kepahiang", "Kop Pengkab FORKI"
+  caborCode        String?   // Kode Cabor jika kop khusus cabor
+  isDefault        Boolean   @default(false)
+  logoLeft         String?   // URL Logo Kiri (e.g. Pemkab / KONI)
+  logoRight        String?   // URL Logo Kanan (e.g. Cabor / Logo Kedua)
+  line1            String    // Baris 1: e.g. "KOMITE OLAHRAGA NASIONAL INDONESIA"
+  line2            String    // Baris 2: e.g. "KABUPATEN KEPAHIANG"
+  line3            String?   // Baris 3: e.g. "PENGURUS KABUPATEN FORKI KEPAHIANG"
+  address          String    // Alamat instansi
+  contact          String?   // No Telp, Email, Website
+  borderStyle      String    @default("double") // "double" (garis ganda resmi) | "single" | "thick"
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  letters          Letter[]
+
+  @@index([caborCode])
+  @@index([isDefault])
+}
+
+model LetterSigner {
+  id           String    @id @default(uuid())
+  name         String    // Nama Lengkap beserta Gelar
+  position     String    // Jabatan e.g. "Ketua Umum", "Sekretaris Umum"
+  identifier   String?   // NIP / NIK / No. KTA
+  signatureUrl String?   // URL File PNG Tanda Tangan Transparan
+  stampUrl     String?   // URL File PNG Cap / Stempel Transparan
+  caborCode    String?   // Kode Cabor jika penandatangan cabor
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([caborCode])
+  @@index([name])
+}
+
+model Letter {
+  id             String     @id @default(uuid())
+  paperSize      String     @default("A4") // "A4" | "F4"
+  letterNumber   String     // Nomor surat, e.g. "012/KONI-KPH/X/2026"
+  sequenceNumber Int?       // Nomor urut tahunan
+  year           Int        // Tahun surat
+  place          String     @default("Kepahiang")
+  letterDate     DateTime   @default(now())
+  nature         String?    @default("Biasa") // Sifat: Biasa, Penting, Segera, Rahasia
+  attachments    String?    @default("-") // Lampiran
+  subject        String     // Perihal
+  recipient      String     // Kepada Yth. ...
+  content        String     // Rich text HTML (paragraf, format, tabel)
+  signers        Json       // Array signer [{ id, name, position, identifier, signatureUrl, stampUrl, column: "left" | "center" | "right" }]
+  kopId          String?
+  kop            LetterKop? @relation(fields: [kopId], references: [id], onDelete: SetNull)
+  kopSnapshot    Json?      // Snapshot kop saat surat diterbitkan
+  status         String     @default("Draft") // "Draft" | "Final" | "Diarsipkan"
+  notes          String?    // Catatan internal
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([year, sequenceNumber])
+  @@index([letterNumber])
+  @@index([status])
+  @@index([kopId])
+}
+
 
 
