@@ -431,7 +431,7 @@ export default function LetterRichEditor({
 
         {/* Quick hint */}
         <span className="text-[11px] text-slate-400 px-1 hidden sm:inline">
-          {isInsideTable ? '💡 Sedang aktif di dalam tabel' : 'Klik teks untuk memformat'}
+          {isInsideTable ? 'Sedang aktif di dalam tabel' : 'Klik teks untuk memformat'}
         </span>
       </div>
 

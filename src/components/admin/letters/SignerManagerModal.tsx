@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Plus, Edit2, Trash2, Upload, UserCheck, AlertCircle, Stamp, Image as ImageIcon } from 'lucide-react';
+import { X, Plus, Edit2, Trash2, Upload, UserCheck, AlertCircle, Stamp, Image as ImageIcon, Check } from 'lucide-react';
 import { MediaGalleryModal } from '@/components/admin/MediaGalleryModal';
 
 export interface SignerData {
@@ -176,7 +176,7 @@ export default function SignerManagerModal({
                     value={editingSigner.name || ''}
                     onChange={(e) => setEditingSigner({ ...editingSigner, name: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                    placeholder="Contoh: EKO SUGIANTO, S.Kom"
+                    placeholder="Contoh: Erwin Agustinus, S.T."
                     required
                   />
                 </div>
@@ -189,7 +189,7 @@ export default function SignerManagerModal({
                     value={editingSigner.position || ''}
                     onChange={(e) => setEditingSigner({ ...editingSigner, position: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                    placeholder="Contoh: Ketua Umum KONI / Sekretaris Umum"
+                    placeholder="Contoh: Ketua KONI Kab. Kepahiang / Sekretaris Umum"
                     required
                   />
                 </div>
@@ -392,49 +392,72 @@ export default function SignerManagerModal({
                 {signers.map((signer) => (
                   <div
                     key={signer.id}
-                    className="p-3 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-850 hover:shadow-md transition flex flex-col justify-between"
+                    className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700 transition flex items-center justify-between gap-3 shadow-2xs"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="font-bold text-sm text-slate-900 dark:text-white">
-                            {signer.name}
-                          </h4>
-                          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            {signer.position}
-                          </p>
-                        </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                          {signer.name}
+                        </h4>
                         {signer.caborCode && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded border border-slate-200 dark:border-slate-700">
                             {signer.caborCode}
                           </span>
                         )}
                       </div>
+                      <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                        {signer.position}
+                      </p>
                       {signer.identifier && (
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-[11px] text-slate-400 mt-0.5">
                           {signer.identifier}
                         </p>
                       )}
 
-                      <div className="flex items-center gap-2 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
-                        <span>TTD: {signer.signatureUrl ? '✅ Ada' : '❌ Belum'}</span>
-                        <span>•</span>
-                        <span>Cap: {signer.stampUrl ? '✅ Ada' : '❌ Belum'}</span>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded flex items-center gap-1 ${
+                            signer.signatureUrl
+                              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 text-slate-400 dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <span>TTD:</span>
+                          {signer.signatureUrl ? (
+                            <Check size={13} className="text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </span>
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded flex items-center gap-1 ${
+                            signer.stampUrl
+                              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 text-slate-400 dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <span>Cap:</span>
+                          {signer.stampUrl ? (
+                            <Check size={13} className="text-emerald-600 dark:text-emerald-400 stroke-[3]" />
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-1 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => setEditingSigner(signer)}
-                        className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-blue-600 rounded transition text-xs flex items-center gap-1"
+                        className="px-2.5 py-1.5 text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition text-xs font-semibold flex items-center gap-1"
                         title="Edit Pejabat"
                       >
-                        <Edit2 size={14} />
+                        <Edit2 size={13} />
                         <span>Edit</span>
                       </button>
                       <button
                         onClick={() => handleDelete(signer.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 rounded transition"
+                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition"
                         title="Hapus"
                       >
                         <Trash2 size={14} />

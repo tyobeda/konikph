@@ -18,6 +18,7 @@ import {
   Calendar,
   Image as ImageIcon,
   Eye,
+  Sliders,
 } from 'lucide-react';
 import { MediaGalleryModal } from '@/components/admin/MediaGalleryModal';
 import LetterPaperPreview from './LetterPaperPreview';
@@ -62,9 +63,9 @@ export default function LetterEditorForm({
   const [signers, setSigners] = useState<SignerItem[]>(
     initialLetter?.signers || [
       {
-        name: 'EKO SUGIANTO, S.Kom',
-        position: 'Ketua Umum KONI',
-        identifier: 'KTA: KPH-001',
+        name: 'Erwin Agustinus, S.T.',
+        position: 'Ketua KONI Kab. Kepahiang',
+        identifier: '',
         column: 'right',
         signatureUrl: '',
         stampUrl: '',
@@ -182,7 +183,7 @@ export default function LetterEditorForm({
       ...prev,
       {
         name: '',
-        position: column === 'left' ? 'Sekretaris Umum' : column === 'center' ? 'Mengetahui' : 'Ketua Umum',
+        position: column === 'left' ? 'Sekretaris Umum' : column === 'center' ? 'Mengetahui' : 'Ketua KONI Kab. Kepahiang',
         identifier: '',
         signatureUrl: '',
         stampUrl: '',
@@ -196,6 +197,49 @@ export default function LetterEditorForm({
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: val };
       return copy;
+    });
+  };
+
+  const handleUpdateSignerPartial = (index: number, updatedFields: Partial<SignerItem>) => {
+    setSigners((prev) => {
+      const copy = [...prev];
+      if (copy[index]) {
+        copy[index] = { ...copy[index], ...updatedFields };
+      }
+      return copy;
+    });
+  };
+
+  const handleUpdateField = (field: string, value: any) => {
+    switch (field) {
+      case 'letterNumber':
+        setLetterNumber(value);
+        break;
+      case 'place':
+        setPlace(value);
+        break;
+      case 'nature':
+        setNature(value);
+        break;
+      case 'attachments':
+        setAttachments(value);
+        break;
+      case 'subject':
+        setSubject(value);
+        break;
+      case 'recipient':
+        setRecipient(value);
+        break;
+      case 'content':
+        setContent(value);
+        break;
+    }
+  };
+
+  const handleUpdateKop = (updatedFields: Partial<KopSnapshot>) => {
+    setActiveKopSnapshot((prev) => {
+      if (!prev) return null;
+      return { ...prev, ...updatedFields };
     });
   };
 
@@ -679,7 +723,7 @@ export default function LetterEditorForm({
                         type="text"
                         value={signer.position}
                         onChange={(e) => handleUpdateSigner(sIdx, 'position', e.target.value)}
-                        placeholder="Contoh: Ketua Umum KONI"
+                        placeholder="Contoh: Ketua KONI Kab. Kepahiang"
                         className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-red-500 outline-none"
                       />
                     </div>
@@ -691,7 +735,7 @@ export default function LetterEditorForm({
                         type="text"
                         value={signer.name}
                         onChange={(e) => handleUpdateSigner(sIdx, 'name', e.target.value)}
-                        placeholder="Nama Lengkap & Gelar"
+                        placeholder="Contoh: Erwin Agustinus, S.T."
                         className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:ring-2 focus:ring-red-500 outline-none"
                       />
                     </div>
@@ -703,7 +747,7 @@ export default function LetterEditorForm({
                         type="text"
                         value={signer.identifier || ''}
                         onChange={(e) => handleUpdateSigner(sIdx, 'identifier', e.target.value)}
-                        placeholder="Contoh: KTA: KPH-001 / NIP. 1980..."
+                        placeholder="Kosongkan jika tidak ada"
                         className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-red-500 outline-none"
                       />
                     </div>
@@ -787,6 +831,143 @@ export default function LetterEditorForm({
                       </button>
                     </div>
                   </div>
+
+                  {/* Panel Penyesuaian Posisi & Rotasi TTD & Cap (Drawer / Expander) */}
+                  <details className="mt-3 group border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-900/50 p-2.5 text-xs">
+                    <summary className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer list-none flex items-center justify-between select-none">
+                      <span className="flex items-center gap-1.5">
+                        <Sliders size={13} className="text-slate-500" />
+                        <span>Penyesuaian Posisi, Ukuran & Rotasi (TTD & Cap)</span>
+                      </span>
+                      <span className="text-[10px] text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">
+                        ▼
+                      </span>
+                    </summary>
+
+                    <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* TTD Settings */}
+                      <div className="p-2.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+                        <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                          <span>Tanda Tangan</span>
+                          <span className="text-[10px] text-slate-400 font-normal">
+                            {signer.sigRotate || 0}° | {Math.round((signer.sigScale || 1) * 100)}%
+                          </span>
+                        </span>
+
+                        <div>
+                          <div className="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                            <span>Rotasi TTD</span>
+                            <span className="font-mono">{signer.sigRotate || 0}°</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="-45"
+                            max="45"
+                            value={signer.sigRotate || 0}
+                            onChange={(e) => handleUpdateSigner(sIdx, 'sigRotate', parseInt(e.target.value))}
+                            className="w-full accent-blue-600 h-1.5 bg-slate-200 rounded cursor-pointer"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                            <span>Ukuran TTD</span>
+                            <span className="font-mono">{Math.round((signer.sigScale || 1) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="40"
+                            max="200"
+                            value={Math.round((signer.sigScale || 1) * 100)}
+                            onChange={(e) => handleUpdateSigner(sIdx, 'sigScale', parseInt(e.target.value) / 100)}
+                            className="w-full accent-blue-600 h-1.5 bg-slate-200 rounded cursor-pointer"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[10px]">
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Geser X (px)</span>
+                            <input
+                              type="number"
+                              value={signer.sigOffsetX || 0}
+                              onChange={(e) => handleUpdateSigner(sIdx, 'sigOffsetX', parseInt(e.target.value) || 0)}
+                              className="w-full px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-center text-xs"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Geser Y (px)</span>
+                            <input
+                              type="number"
+                              value={signer.sigOffsetY || 0}
+                              onChange={(e) => handleUpdateSigner(sIdx, 'sigOffsetY', parseInt(e.target.value) || 0)}
+                              className="w-full px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-center text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Cap Settings */}
+                      <div className="p-2.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+                        <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                          <span>Cap / Stempel</span>
+                          <span className="text-[10px] text-slate-400 font-normal">
+                            {signer.stampRotate ?? -12}° | {Math.round((signer.stampScale || 1) * 100)}%
+                          </span>
+                        </span>
+
+                        <div>
+                          <div className="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                            <span>Rotasi Cap</span>
+                            <span className="font-mono">{signer.stampRotate ?? -12}°</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="-45"
+                            max="45"
+                            value={signer.stampRotate ?? -12}
+                            onChange={(e) => handleUpdateSigner(sIdx, 'stampRotate', parseInt(e.target.value))}
+                            className="w-full accent-emerald-600 h-1.5 bg-slate-200 rounded cursor-pointer"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[10px] text-slate-500 mb-0.5">
+                            <span>Ukuran Cap</span>
+                            <span className="font-mono">{Math.round((signer.stampScale || 1) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="40"
+                            max="200"
+                            value={Math.round((signer.stampScale || 1) * 100)}
+                            onChange={(e) => handleUpdateSigner(sIdx, 'stampScale', parseInt(e.target.value) / 100)}
+                            className="w-full accent-emerald-600 h-1.5 bg-slate-200 rounded cursor-pointer"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[10px]">
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Geser X (px)</span>
+                            <input
+                              type="number"
+                              value={signer.stampOffsetX || 0}
+                              onChange={(e) => handleUpdateSigner(sIdx, 'stampOffsetX', parseInt(e.target.value) || 0)}
+                              className="w-full px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-center text-xs"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Geser Y (px)</span>
+                            <input
+                              type="number"
+                              value={signer.stampOffsetY || 0}
+                              onChange={(e) => handleUpdateSigner(sIdx, 'stampOffsetY', parseInt(e.target.value) || 0)}
+                              className="w-full px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-center text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
                 </div>
               ))}
             </div>
@@ -816,6 +997,9 @@ export default function LetterEditorForm({
             content={content}
             signers={signers}
             kop={activeKopSnapshot}
+            onUpdateField={handleUpdateField}
+            onUpdateSigner={handleUpdateSignerPartial}
+            onUpdateKop={handleUpdateKop}
           />
         </div>
       </div>

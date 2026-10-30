@@ -45,7 +45,7 @@ const getCurrentTimeString = () => {
   return `${hours}:${minutes}`;
 };
 
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 
 export default function UploadPage() {
   const router = useRouter();

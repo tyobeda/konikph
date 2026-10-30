@@ -6,6 +6,16 @@ export interface SignerItem {
   signatureUrl?: string;
   stampUrl?: string;
   column: 'left' | 'center' | 'right';
+  // Transform options for Signature
+  sigScale?: number;     // e.g. 1.0 (0.4 - 2.5)
+  sigOffsetX?: number;   // e.g. 0 px
+  sigOffsetY?: number;   // e.g. 0 px
+  sigRotate?: number;    // e.g. 0 deg (-180 to 180)
+  // Transform options for Stamp / Cap
+  stampScale?: number;   // e.g. 1.0 (0.4 - 2.5)
+  stampOffsetX?: number; // e.g. 0 px
+  stampOffsetY?: number; // e.g. 0 px
+  stampRotate?: number;  // e.g. -12 deg (-180 to 180)
 }
 
 export interface KopSnapshot {
@@ -19,6 +29,15 @@ export interface KopSnapshot {
   address: string;
   contact?: string | null;
   borderStyle?: string;
+  // Logo transform options
+  logoLeftScale?: number;
+  logoLeftOffsetX?: number;
+  logoLeftOffsetY?: number;
+  logoLeftRotate?: number;
+  logoRightScale?: number;
+  logoRightOffsetX?: number;
+  logoRightOffsetY?: number;
+  logoRightRotate?: number;
 }
 
 export function toRomanMonth(month: number): string {

@@ -25,7 +25,7 @@ import {
   Check,
 } from 'lucide-react';
 
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 
 export default function AssetsPage() {
   const router = useRouter();

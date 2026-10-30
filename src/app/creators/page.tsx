@@ -20,7 +20,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 
 export default function CreatorsPage() {
   const router = useRouter();

@@ -25,7 +25,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 
 export default function ExplorePage() {
   const router = useRouter();

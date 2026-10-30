@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useData } from '@/context/DataContext';
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 import { getNewsList } from '@/actions/news';
 import { getImageTransformStyle } from '@/lib/imageTransform';
 import { KoniCalendarSection } from '@/components/KoniCalendarSection';

@@ -17,7 +17,7 @@ import {
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { useData } from '@/context/DataContext';
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 
 import { getUserTwibbonFavorites, toggleTwibbonFavorite } from '@/actions/twibbon';
 import { getAspectRatioMeta } from '@/components/TwibbonAspectRatioSelector';

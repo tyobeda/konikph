@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Sparkles, AlertCircle, ChevronDown, HelpCircle, Quote, X, Edit3 } from 'lucide-react';
 import { useData } from '@/context/DataContext';
-import { MaintenanceContent } from '@/app/maintenance/page';
+import { MaintenanceContent } from '@/components/MaintenanceContent';
 import SliderWidget, { SlideItem, SliderEffect } from '@/components/SliderWidget';
 
 /**
