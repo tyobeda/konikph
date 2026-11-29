@@ -32,7 +32,7 @@ export default function AdminNewsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const resNews = await getNewsList({ status: selectedStatus === 'Semua' ? undefined : selectedStatus });
+      const resNews = await getNewsList({ status: selectedStatus === 'Semua' ? 'ALL' : selectedStatus });
       if (resNews.success && resNews.data) {
         setNews(resNews.data);
       }

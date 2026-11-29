@@ -95,7 +95,9 @@ export async function getNewsList(params?: {
 }) {
   try {
     const where: any = {};
-    if (params?.status) {
+    if (params?.status === 'ALL') {
+      // Return all statuses (Published & Draft) for admin listing
+    } else if (params?.status) {
       where.status = params.status;
     } else {
       where.status = 'Published';
@@ -203,6 +205,30 @@ export async function getNewsById(id: string) {
   }
 }
 
+async function ensureUniqueSlug(rawSlug: string, excludeId?: string): Promise<string> {
+  const cleaned =
+    rawSlug
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '') || `berita-${Date.now()}`;
+
+  let candidate = cleaned;
+  let counter = 2;
+
+  while (true) {
+    const existing = await prisma.news.findUnique({
+      where: { slug: candidate },
+      select: { id: true },
+    });
+    if (!existing || (excludeId && existing.id === excludeId)) {
+      return candidate;
+    }
+    candidate = `${cleaned}-${counter}`;
+    counter += 1;
+  }
+}
+
 export async function createNews(data: {
   title: string;
   slug?: string;
@@ -217,14 +243,14 @@ export async function createNews(data: {
   isFeatured?: boolean;
 }) {
   try {
-    const slug =
+    const baseSlug =
       data.slug?.trim() ||
       data.title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') +
-        '-' +
-        Date.now().toString().slice(-4);
+        .replace(/^-+|-+$/g, '');
+
+    const slug = await ensureUniqueSlug(baseSlug);
 
     const created = await prisma.news.create({
       data: {
@@ -271,9 +297,14 @@ export async function updateNews(
   }>
 ) {
   try {
+    const updatePayload = { ...data };
+    if (updatePayload.slug !== undefined && updatePayload.slug.trim() !== '') {
+      updatePayload.slug = await ensureUniqueSlug(updatePayload.slug, id);
+    }
+
     const updated = await prisma.news.update({
       where: { id },
-      data,
+      data: updatePayload,
     });
 
     revalidatePath('/berita');

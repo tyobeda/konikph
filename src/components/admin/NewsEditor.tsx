@@ -38,6 +38,11 @@ import {
   Move,
   Rss,
   ArrowRight,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  X,
+  MessageSquareText,
 } from 'lucide-react';
 import { createNews, updateNews } from '@/actions/news';
 import { getAllDpwOffices } from '@/actions/dpw';
@@ -149,14 +154,24 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
     updateCurrentTransform((prev) => ({ ...prev, scale: clamped }));
   };
 
-  const handleWheelZoom = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.08 : -0.08;
-    updateCurrentTransform((prev) => ({
-      ...prev,
-      scale: Math.max(1, Math.min(3, parseFloat((prev.scale + delta).toFixed(2)))),
-    }));
-  };
+  // Attach non-passive wheel listener to preview frame so e.preventDefault() works without passive listener warnings
+  useEffect(() => {
+    const el = dragBoxRef.current;
+    if (!el || !imageUrl) return;
+    const onWheelNative = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      setTransforms((prev) => ({
+        ...prev,
+        [previewDevice]: {
+          ...prev[previewDevice],
+          scale: Math.max(1, Math.min(3, parseFloat((prev[previewDevice].scale + delta).toFixed(2)))),
+        },
+      }));
+    };
+    el.addEventListener('wheel', onWheelNative, { passive: false });
+    return () => el.removeEventListener('wheel', onWheelNative);
+  }, [imageUrl, previewDevice]);
 
   const handleResetTransform = () => {
     updateCurrentTransform(() => ({ x: 50, y: 50, scale: 1 }));
@@ -164,13 +179,116 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
 
   // Editor states
   const editorRef = useRef<HTMLDivElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
   const [isSourceMode, setIsSourceMode] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [caborList, setCaborList] = useState<any[]>([]);
+  const [isUploadingInline, setIsUploadingInline] = useState(false);
+
+  // Selected figure state for live caption / alignment editing
+  const [selectedFigure, setSelectedFigure] = useState<{
+    el: HTMLElement;
+    caption: string;
+    align: 'center' | 'left' | 'right';
+  } | null>(null);
 
   // Media Modal state
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [mediaModalMode, setMediaModalMode] = useState<'thumbnail' | 'insert'>('thumbnail');
+
+  // Helper: get figure Tailwind classes by alignment
+  const getFigureAlignClasses = (align: 'center' | 'left' | 'right') => {
+    if (align === 'left') {
+      return 'news-figure my-4 sm:float-left sm:mr-6 sm:mb-4 sm:max-w-sm clear-both';
+    }
+    if (align === 'right') {
+      return 'news-figure my-4 sm:float-right sm:ml-6 sm:mb-4 sm:max-w-sm clear-both';
+    }
+    return 'news-figure my-6 mx-auto text-center clear-both';
+  };
+
+  // Helper: build clean <figure> DOM node
+  const buildFigureElement = (
+    url: string,
+    caption?: string,
+    align: 'center' | 'left' | 'right' = 'center'
+  ): HTMLElement => {
+    const figure = document.createElement('figure');
+    figure.setAttribute('data-news-figure', 'true');
+    figure.setAttribute('data-align', align);
+    figure.className = getFigureAlignClasses(align);
+
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = caption?.trim() || 'Foto Berita';
+    img.className = 'rounded-2xl max-h-[480px] w-full object-cover shadow-md mx-auto !my-0';
+    figure.appendChild(img);
+
+    if (caption && caption.trim()) {
+      const figcaption = document.createElement('figcaption');
+      figcaption.className =
+        'text-xs text-slate-500 dark:text-slate-400 mt-2.5 italic font-medium text-center leading-relaxed';
+      figcaption.textContent = caption.trim();
+      figure.appendChild(figcaption);
+    }
+
+    return figure;
+  };
+
+  // Helper: save current selection range inside editorRef
+  const saveSelection = () => {
+    if (!editorRef.current) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (editorRef.current.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
+      }
+    }
+  };
+
+  // Helper: strip editor-only selection markers before saving or syncing HTML
+  const getCleanEditorHtml = (): string => {
+    if (!editorRef.current) return contentHtml;
+    const clone = editorRef.current.cloneNode(true) as HTMLDivElement;
+    clone.querySelectorAll('[data-editor-selected]').forEach((el) => {
+      el.removeAttribute('data-editor-selected');
+    });
+    return clone.innerHTML;
+  };
+
+  // Helper: clear figure selection highlight
+  const clearFigureSelection = () => {
+    if (editorRef.current) {
+      editorRef.current.querySelectorAll('[data-editor-selected]').forEach((el) => {
+        el.removeAttribute('data-editor-selected');
+      });
+    }
+    setSelectedFigure(null);
+  };
+
+  // Helper: select a figure element for live caption / alignment editing
+  const selectFigureElement = (figure: HTMLElement) => {
+    if (editorRef.current) {
+      editorRef.current.querySelectorAll('[data-editor-selected]').forEach((el) => {
+        el.removeAttribute('data-editor-selected');
+      });
+    }
+    figure.setAttribute('data-editor-selected', 'true');
+    const figcaption = figure.querySelector('figcaption');
+    const existingAlign = figure.getAttribute('data-align');
+    let align: 'center' | 'left' | 'right' = 'center';
+    if (existingAlign === 'left' || figure.className.includes('float-left')) {
+      align = 'left';
+    } else if (existingAlign === 'right' || figure.className.includes('float-right')) {
+      align = 'right';
+    }
+    setSelectedFigure({
+      el: figure,
+      caption: figcaption?.textContent?.trim() || '',
+      align,
+    });
+  };
 
   // Load Cabor list
   useEffect(() => {
@@ -188,6 +306,7 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
         editorRef.current.innerHTML = contentHtml;
       }
     }
+    clearFigureSelection();
   }, [isSourceMode]);
 
   // Auto-generate slug on title change in create mode
@@ -205,7 +324,7 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
   // Sync content from contenteditable
   const handleContentInput = () => {
     if (editorRef.current) {
-      setContentHtml(editorRef.current.innerHTML);
+      setContentHtml(getCleanEditorHtml());
     }
   };
 
@@ -215,41 +334,245 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
       editorRef.current.focus();
     }
     document.execCommand(command, false, value);
+    saveSelection();
     handleContentInput();
   };
 
-  // Insert Custom HTML into Editor (for Figures & Captions)
-  const insertHtmlToEditor = (html: string) => {
+  // Helper: check if a DocumentFragment or Element has visible content
+  const hasVisibleContent = (node: Node): boolean => {
+    if ((node.textContent || '').trim().length > 0) return true;
+    if (node instanceof Element || node instanceof DocumentFragment) {
+      return Boolean(node.querySelector('img, figure, iframe, hr, video'));
+    }
+    return false;
+  };
+
+  // Insert Figure cleanly at saved cursor position (splits paragraphs cleanly!)
+  const insertFigureAtCursor = (
+    url: string,
+    caption?: string,
+    align: 'center' | 'left' | 'right' = 'center'
+  ) => {
+    const figure = buildFigureElement(url, caption, align);
+
     if (isSourceMode) {
-      setContentHtml((prev) => prev + '\n' + html);
+      setContentHtml((prev) => `${prev}\n${figure.outerHTML}\n<p></p>`);
       return;
     }
 
-    if (editorRef.current) {
-      editorRef.current.focus();
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const afterP = document.createElement('p');
+    afterP.innerHTML = '<br>';
+
+    const range = savedRangeRef.current;
+    const hasValidSavedRange =
+      range !== null && editor.contains(range.commonAncestorContainer);
+
+    if (hasValidSavedRange && range) {
+      // Find top-level direct child of editor containing the caret
+      let topNode: Node | null = range.startContainer;
+      while (topNode && topNode.parentNode !== editor) {
+        topNode = topNode.parentNode;
+      }
+
+      const blockTags = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
+
+      if (topNode && topNode.nodeType === Node.ELEMENT_NODE && blockTags.has((topNode as Element).tagName)) {
+        const blockEl = topNode as HTMLElement;
         range.deleteContents();
-        const el = document.createElement('div');
-        el.innerHTML = html;
-        const frag = document.createDocumentFragment();
-        let node;
-        let lastNode;
-        while ((node = el.firstChild)) {
-          lastNode = frag.appendChild(node);
-        }
-        range.insertNode(frag);
-        if (lastNode) {
-          range.setStartAfter(lastNode);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
+
+        // Extract everything after the caret inside this block
+        const afterRange = document.createRange();
+        afterRange.setStart(range.endContainer, range.endOffset);
+        afterRange.setEnd(blockEl, blockEl.childNodes.length);
+        const afterFrag = afterRange.extractContents();
+
+        const beforeHasContent = hasVisibleContent(blockEl);
+        const afterHasContent = hasVisibleContent(afterFrag);
+
+        if (!beforeHasContent && !afterHasContent) {
+          // Empty paragraph: replace it with figure + new empty paragraph
+          editor.insertBefore(figure, blockEl);
+          editor.insertBefore(afterP, blockEl);
+          editor.removeChild(blockEl);
+        } else if (!beforeHasContent && afterHasContent) {
+          // Cursor was at the very beginning of the paragraph: insert figure before it
+          blockEl.appendChild(afterFrag);
+          editor.insertBefore(figure, blockEl);
+          // Place cursor at start of existing blockEl
+          const nextRange = document.createRange();
+          nextRange.setStart(blockEl, 0);
+          nextRange.collapse(true);
+          savedRangeRef.current = nextRange;
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(nextRange);
+          selectFigureElement(figure);
+          handleContentInput();
+          return;
+        } else if (beforeHasContent && afterHasContent) {
+          // Cursor was in the middle of a paragraph: split into top paragraph + figure + bottom paragraph
+          const bottomP = document.createElement('p');
+          bottomP.appendChild(afterFrag);
+          editor.insertBefore(figure, blockEl.nextSibling);
+          editor.insertBefore(bottomP, figure.nextSibling);
+          const nextRange = document.createRange();
+          nextRange.setStart(bottomP, 0);
+          nextRange.collapse(true);
+          savedRangeRef.current = nextRange;
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(nextRange);
+          selectFigureElement(figure);
+          handleContentInput();
+          return;
+        } else {
+          // Cursor was at the end of the paragraph: insert figure + new paragraph right after
+          editor.insertBefore(figure, blockEl.nextSibling);
+          editor.insertBefore(afterP, figure.nextSibling);
         }
       } else {
-        editorRef.current.innerHTML += html;
+        // Caret is directly in editor or a text node / list / figure
+        range.deleteContents();
+        if (topNode && topNode.parentNode === editor) {
+          editor.insertBefore(figure, topNode.nextSibling);
+          editor.insertBefore(afterP, figure.nextSibling);
+        } else {
+          editor.appendChild(figure);
+          editor.appendChild(afterP);
+        }
       }
+    } else {
+      // No cursor position saved yet: append at the end
+      editor.appendChild(figure);
+      editor.appendChild(afterP);
+    }
+
+    // Place caret in afterP so user can immediately continue typing below the photo
+    const newRange = document.createRange();
+    newRange.setStart(afterP, 0);
+    newRange.collapse(true);
+    savedRangeRef.current = newRange;
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(newRange);
+
+    selectFigureElement(figure);
+    handleContentInput();
+  };
+
+  // Update caption of currently selected figure live
+  const handleSelectedFigureCaptionChange = (newCaption: string) => {
+    if (!selectedFigure) return;
+    const { el } = selectedFigure;
+    const img = el.querySelector('img');
+    if (img) {
+      img.alt = newCaption.trim() || 'Foto Berita';
+    }
+    let figcaption = el.querySelector('figcaption');
+    if (newCaption.trim()) {
+      if (!figcaption) {
+        figcaption = document.createElement('figcaption');
+        figcaption.className =
+          'text-xs text-slate-500 dark:text-slate-400 mt-2.5 italic font-medium text-center leading-relaxed';
+        el.appendChild(figcaption);
+      }
+      figcaption.textContent = newCaption;
+    } else if (figcaption) {
+      figcaption.remove();
+    }
+    setSelectedFigure((prev) => (prev ? { ...prev, caption: newCaption } : null));
+    handleContentInput();
+  };
+
+  // Update alignment of currently selected figure live
+  const handleSelectedFigureAlignChange = (newAlign: 'center' | 'left' | 'right') => {
+    if (!selectedFigure) return;
+    const { el } = selectedFigure;
+    el.setAttribute('data-align', newAlign);
+    el.className = getFigureAlignClasses(newAlign);
+    setSelectedFigure((prev) => (prev ? { ...prev, align: newAlign } : null));
+    handleContentInput();
+  };
+
+  // Delete currently selected figure
+  const handleDeleteSelectedFigure = () => {
+    if (!selectedFigure) return;
+    selectedFigure.el.remove();
+    setSelectedFigure(null);
+    handleContentInput();
+  };
+
+  // Handle click inside editor to select/deselect <figure>
+  const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const figure = target.closest('figure') as HTMLElement | null;
+    if (figure && editorRef.current?.contains(figure)) {
+      selectFigureElement(figure);
+      return;
+    }
+    // If user clicked a raw <img> not wrapped in <figure>, wrap it so they can add caption!
+    if (target.tagName === 'IMG' && editorRef.current?.contains(target)) {
+      const img = target as HTMLImageElement;
+      const wrapped = buildFigureElement(img.src, img.alt !== 'Foto Berita' ? img.alt : '', 'center');
+      img.replaceWith(wrapped);
+      selectFigureElement(wrapped);
       handleContentInput();
+      return;
+    }
+    if (selectedFigure) {
+      clearFigureSelection();
+    }
+    saveSelection();
+  };
+
+  // Upload helper for pasted or dropped image files directly inside editor
+  const uploadAndInsertInlineImage = async (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    setIsUploadingInline(true);
+    setFormError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success && data.url) {
+        insertFigureAtCursor(data.url, '', 'center');
+      } else {
+        setFormError(data.error || 'Gagal mengunggah gambar.');
+      }
+    } catch (err: any) {
+      setFormError(err?.message || 'Gagal mengunggah gambar.');
+    } finally {
+      setIsUploadingInline(false);
+    }
+  };
+
+  const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const files = e.clipboardData?.files;
+    if (files && files.length > 0) {
+      const imageFile = Array.from(files).find((f) => f.type.startsWith('image/'));
+      if (imageFile) {
+        e.preventDefault();
+        saveSelection();
+        uploadAndInsertInlineImage(imageFile);
+      }
+    }
+  };
+
+  const handleEditorDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) {
+      const imageFile = Array.from(files).find((f) => f.type.startsWith('image/'));
+      if (imageFile) {
+        e.preventDefault();
+        uploadAndInsertInlineImage(imageFile);
+      }
     }
   };
 
@@ -258,27 +581,13 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
     if (mediaModalMode === 'thumbnail') {
       setImageUrl(result.url);
     } else {
-      // Insert Photo with Caption inside article
-      const alignClass =
-        result.align === 'left'
-          ? 'float-left mr-6 mb-4 max-w-sm'
-          : result.align === 'right'
-          ? 'float-right ml-6 mb-4 max-w-sm'
-          : 'my-6 mx-auto text-center';
-
-      const figureHtml = `
-        <figure class="${alignClass}">
-          <img src="${result.url}" alt="${result.caption || 'Foto Kegiatan'}" class="rounded-2xl max-h-[480px] w-full object-cover shadow-md mx-auto" />
-          ${result.caption ? `<figcaption class="text-xs text-slate-500 dark:text-slate-400 mt-2 italic font-semibold text-center">${result.caption}</figcaption>` : ''}
-        </figure>
-        <p><br></p>
-      `;
-      insertHtmlToEditor(figureHtml);
+      insertFigureAtCursor(result.url, result.caption, result.align || 'center');
     }
   };
 
   // Open Media Modal for Article Photo
   const openInsertPhotoModal = () => {
+    saveSelection();
     setMediaModalMode('insert');
     setMediaModalOpen(true);
   };
@@ -291,8 +600,14 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
 
   // Prompt for Link
   const handleInsertLink = () => {
+    saveSelection();
     const url = prompt('Masukkan tautan URL (contoh: https://...):');
     if (url) {
+      if (savedRangeRef.current && editorRef.current?.contains(savedRangeRef.current.commonAncestorContainer)) {
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(savedRangeRef.current);
+      }
       execCmd('createLink', url);
     }
   };
@@ -307,9 +622,7 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
       return;
     }
 
-    const finalContent = isSourceMode
-      ? contentHtml
-      : editorRef.current?.innerHTML || contentHtml;
+    const finalContent = isSourceMode ? contentHtml : getCleanEditorHtml();
 
     if (!finalContent || finalContent === '<p><br></p>' || finalContent.trim() === '') {
       setFormError('Konten artikel berita wajib diisi.');
@@ -579,8 +892,12 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
               {/* 🌟 INSERT PHOTO IN MIDDLE OF ARTICLE BUTTON */}
               <button
                 type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  saveSelection();
+                }}
                 onClick={openInsertPhotoModal}
-                className="px-2.5 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs"
+                className="px-2.5 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 title="Sisipkan Foto & Keterangan di Tengah Artikel"
               >
                 <ImageIcon size={15} />
@@ -593,7 +910,7 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
               type="button"
               onClick={() => {
                 if (!isSourceMode && editorRef.current) {
-                  setContentHtml(editorRef.current.innerHTML);
+                  setContentHtml(getCleanEditorHtml());
                 }
                 setIsSourceMode(!isSourceMode);
               }}
@@ -609,8 +926,91 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
             </button>
           </div>
 
+          {/* Live Caption & Alignment Inspector Bar for Selected Photo */}
+          {!isSourceMode && selectedFigure && (
+            <div className="sticky top-[188px] md:top-[146px] z-20 p-3 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white border border-slate-700 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <MessageSquareText size={15} className="text-red-400 shrink-0" />
+                <input
+                  type="text"
+                  value={selectedFigure.caption}
+                  onChange={(e) => handleSelectedFigureCaptionChange(e.target.value)}
+                  placeholder="Tulis keterangan foto (caption) di sini..."
+                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-800 border border-slate-700 text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+                <div className="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectedFigureAlignChange('left')}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      selectedFigure.align === 'left'
+                        ? 'bg-red-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Rata Kiri"
+                  >
+                    <AlignLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectedFigureAlignChange('center')}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      selectedFigure.align === 'center'
+                        ? 'bg-red-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Rata Tengah"
+                  >
+                    <AlignCenter size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectedFigureAlignChange('right')}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      selectedFigure.align === 'right'
+                        ? 'bg-red-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Rata Kanan"
+                  >
+                    <AlignRight size={14} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDeleteSelectedFigure}
+                  className="px-2.5 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white text-xs font-bold transition-colors flex items-center gap-1"
+                  title="Hapus Foto dari Artikel"
+                >
+                  <Trash2 size={13} />
+                  <span className="hidden sm:inline">Hapus</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={clearFigureSelection}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                  title="Tutup Pengaturan Foto"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isUploadingInline && (
+            <div className="px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-2">
+              <Loader2 size={14} className="animate-spin" />
+              <span>Mengunggah gambar ke dalam artikel...</span>
+            </div>
+          )}
+
           {/* Writing Canvas / Editor Area */}
-          <div className="min-h-[500px]">
+          <div className="min-h-[500px] space-y-2">
             {isSourceMode ? (
               <textarea
                 value={contentHtml}
@@ -619,13 +1019,23 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
                 className="w-full h-[500px] p-4 text-xs font-mono rounded-2xl bg-slate-900 text-emerald-400 border border-slate-700 focus:outline-hidden"
               />
             ) : (
-              <div
-                ref={editorRef}
-                contentEditable
-                onInput={handleContentInput}
-                className="w-full min-h-[500px] p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 focus:outline-hidden prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed"
-                data-placeholder="Tuliskan isi berita olahraga Anda di sini..."
-              />
+              <>
+                <div
+                  ref={editorRef}
+                  contentEditable
+                  onInput={handleContentInput}
+                  onClick={handleEditorClick}
+                  onKeyUp={saveSelection}
+                  onMouseUp={saveSelection}
+                  onPaste={handleEditorPaste}
+                  onDrop={handleEditorDrop}
+                  className="news-editor-canvas flow-root w-full min-h-[500px] p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 focus:outline-hidden prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed"
+                  data-placeholder="Tuliskan isi berita olahraga Anda di sini..."
+                />
+                <p className="text-[11px] text-slate-400 px-1">
+                  Tips: Letakkan kursor di antara paragraf lalu klik <strong className="text-slate-600 dark:text-slate-300">+ Sisipkan Foto</strong> (atau tempel/seret gambar langsung). Klik foto di dalam artikel untuk mengedit caption, posisi, atau menghapusnya.
+                </p>
+              </>
             )}
           </div>
         </div>
@@ -776,7 +1186,6 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
                       onPointerCancel={handlePointerUp}
-                      onWheel={handleWheelZoom}
                       className={`relative w-full h-[470px] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-2xl select-none transition-shadow ${
                         isDraggingPosition
                           ? 'ring-4 ring-red-500/30 cursor-grabbing'
@@ -865,7 +1274,6 @@ export function NewsEditor({ mode, initialData }: NewsEditorProps) {
                       onPointerMove={handlePointerMove}
                       onPointerUp={handlePointerUp}
                       onPointerCancel={handlePointerUp}
-                      onWheel={handleWheelZoom}
                       className={`relative w-full h-[260px] rounded-2xl overflow-hidden border-2 select-none transition-shadow ${
                         isDraggingPosition
                           ? 'border-red-500 ring-4 ring-red-500/30 cursor-grabbing'

@@ -142,5 +142,43 @@ html.dark body,
 
 /* Custom Scrollbar Styles */
 
+/* News Editor & Public Article Figure / Caption Styling */
+.news-editor-canvas:empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.news-editor-canvas figure {
+  cursor: pointer;
+  border-radius: 1rem;
+  transition: box-shadow 0.15s ease, outline-color 0.15s ease;
+}
+
+.news-editor-canvas figure:hover {
+  outline: 2px dashed rgba(220, 38, 38, 0.45);
+  outline-offset: 4px;
+}
+
+.news-editor-canvas figure[data-editor-selected='true'] {
+  outline: 2px solid #dc2626;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.12);
+}
+
+.prose figure.news-figure img {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.prose figure.news-figure figcaption {
+  margin-top: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-style: italic;
+  text-align: center;
+}
+
+
 
 

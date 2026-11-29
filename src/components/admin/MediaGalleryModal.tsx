@@ -199,10 +199,10 @@ export function MediaGalleryModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="flex-1 min-h-0 overflow-hidden flex flex-col lg:grid lg:grid-cols-12">
           
           {/* Main Gallery Area */}
-          <div className="lg:col-span-8 p-4 overflow-y-auto border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 h-full">
+          <div className="flex-1 min-h-0 lg:col-span-8 p-4 overflow-y-auto border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
             {activeTab === 'upload' ? (
               <div className="h-full flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl bg-slate-50/50 dark:bg-slate-900/20 text-center">
                 <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 flex items-center justify-center mb-4">
@@ -286,7 +286,7 @@ export function MediaGalleryModal({
           </div>
 
           {/* Right Sidebar: Selected Preview & Caption Settings */}
-          <div className="lg:col-span-4 p-5 flex flex-col justify-between bg-slate-50/30 dark:bg-slate-900/20 overflow-y-auto">
+          <div className="shrink-0 max-h-[56%] lg:max-h-none lg:col-span-4 p-4 sm:p-5 flex flex-col justify-between bg-slate-50/30 dark:bg-slate-900/20 overflow-y-auto">
             {selectedItem ? (
               <div className="space-y-4">
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
@@ -322,6 +322,12 @@ export function MediaGalleryModal({
                         placeholder="Contoh: Suasana pembukaan kejuaraan di GOR Tebat Monok..."
                         value={caption}
                         onChange={(e) => setCaption(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && selectedItem) {
+                            e.preventDefault();
+                            handleConfirm();
+                          }
+                        }}
                         className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
                       />
                       <p className="text-[10px] text-slate-400 mt-1">

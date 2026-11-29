@@ -187,7 +187,7 @@ export default async function NewsDetailPage({ params }: Props) {
 
             {/* Rich Article Content */}
             <div
-              className="prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed text-sm sm:text-base space-y-4"
+              className="prose prose-slate dark:prose-invert max-w-none flow-root text-slate-800 dark:text-slate-200 leading-relaxed text-sm sm:text-base space-y-4"
               dangerouslySetInnerHTML={{ __html: news.content }}
             />
 
