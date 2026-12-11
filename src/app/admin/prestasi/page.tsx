@@ -22,6 +22,8 @@ import {
   CheckCircle2,
   ExternalLink,
   Sparkles,
+  Building,
+  UserCheck,
 } from 'lucide-react';
 import {
   PRESTASI_JSON_TEMPLATE,
@@ -30,8 +32,8 @@ import {
   validateAndNormalizePrestasiJson,
 } from '@/lib/prestasiReport';
 import PrestasiDocumentPreview from '@/components/admin/prestasi/PrestasiDocumentPreview';
-import type { KopData } from '@/components/admin/letters/KopManagerModal';
-import type { SignerData } from '@/components/admin/letters/SignerManagerModal';
+import KopManagerModal, { KopData } from '@/components/admin/letters/KopManagerModal';
+import SignerManagerModal, { SignerData } from '@/components/admin/letters/SignerManagerModal';
 
 interface SavedReport {
   id: string;
@@ -68,6 +70,8 @@ export default function AdminPrestasiPage() {
   // Modals
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isTemplateOpen, setIsTemplateOpen] = useState(false);
+  const [isKopModalOpen, setIsKopModalOpen] = useState(false);
+  const [isSignerModalOpen, setIsSignerModalOpen] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -104,6 +108,20 @@ export default function AdminPrestasiPage() {
       console.error('Failed to load admin prestasi data:', e);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const refreshKopsAndSigners = async () => {
+    try {
+      const [kopRes, sigRes] = await Promise.all([
+        fetch('/api/admin/letters/kops'),
+        fetch('/api/admin/letters/signers'),
+      ]);
+      const [kopJson, sigJson] = await Promise.all([kopRes.json(), sigRes.json()]);
+      if (kopJson.success && kopJson.data) setKops(kopJson.data);
+      if (sigJson.success && sigJson.data) setSigners(sigJson.data);
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -297,6 +315,24 @@ export default function AdminPrestasiPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsKopModalOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+          >
+            <Building size={15} className="text-blue-500" />
+            <span>Master Kop</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsSignerModalOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+          >
+            <UserCheck size={15} className="text-purple-500" />
+            <span>Pejabat, TTD & Cap</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsTemplateOpen(true)}
@@ -797,6 +833,19 @@ export default function AdminPrestasiPage() {
           </div>
         </div>
       )}
+      {/* ── MODAL KOP & SIGNER MANAGER ── */}
+      <KopManagerModal
+        isOpen={isKopModalOpen}
+        onClose={() => setIsKopModalOpen(false)}
+        kops={kops}
+        onRefresh={refreshKopsAndSigners}
+      />
+      <SignerManagerModal
+        isOpen={isSignerModalOpen}
+        onClose={() => setIsSignerModalOpen(false)}
+        signers={signers}
+        onRefresh={refreshKopsAndSigners}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import {
   computeCaborDetail,
   computeRekapData,
   PrestasiReportJson,
+  RekapCaborGroup,
 } from '@/lib/prestasiReport';
 import type { KopData } from '@/components/admin/letters/KopManagerModal';
 import type { SignerData } from '@/components/admin/letters/SignerManagerModal';
@@ -168,8 +169,80 @@ export default function PrestasiDocumentPreview({
 }: PrestasiDocumentPreviewProps) {
   const rekap = computeRekapData(payload);
   const docMeta = payload.document || {};
+  const cleanSubtitle =
+    docMeta.subtitle && !/contoh|simulasi|bukan hasil resmi/i.test(docMeta.subtitle)
+      ? docMeta.subtitle
+      : '';
   const paperWidthMm = 210;
   const paperMinHeightMm = paperSize === 'F4' ? 330 : 297;
+
+  // Paginate Rekap Semua Cabor into A4 / F4 pages
+  const rekapPages = React.useMemo(() => {
+    const firstPageMaxRows = paperSize === 'F4' ? 28 : 23;
+    const nextPageMaxRows = paperSize === 'F4' ? 36 : 31;
+    const signatureReserveRows = 7;
+
+    const pages: RekapCaborGroup[][] = [[]];
+    let currentRows = 0;
+
+    const getMaxForPage = (pageIdx: number) =>
+      pageIdx === 0 ? firstPageMaxRows : nextPageMaxRows;
+
+    for (const group of rekap.groups) {
+      let remainingRows = [...group.rows];
+      let isContinued = false;
+
+      while (remainingRows.length > 0) {
+        const pageIdx = pages.length - 1;
+        const maxRows = getMaxForPage(pageIdx);
+        const available = maxRows - currentRows;
+
+        if (remainingRows.length <= available) {
+          pages[pageIdx].push({
+            ...group,
+            cabor: isContinued ? `${group.cabor} (lanj.)` : group.cabor,
+            rows: remainingRows,
+          });
+          currentRows += remainingRows.length;
+          remainingRows = [];
+        } else if (currentRows === 0 || available >= 3) {
+          // Fit what we can on this page if there's enough room (or if page is empty)
+          const takeCount = Math.max(1, available);
+          pages[pageIdx].push({
+            ...group,
+            cabor: isContinued ? `${group.cabor} (lanj.)` : group.cabor,
+            rows: remainingRows.slice(0, takeCount),
+          });
+          remainingRows = remainingRows.slice(takeCount);
+          isContinued = true;
+          pages.push([]);
+          currentRows = 0;
+        } else {
+          // Move whole group to next page to avoid awkward 1-2 row split
+          pages.push([]);
+          currentRows = 0;
+        }
+      }
+    }
+
+    // Ensure last page has enough room for TOTAL row + footnote + signatures
+    const lastIdx = pages.length - 1;
+    const lastPage = pages[lastIdx];
+    const lastPageRowCount = lastPage.reduce((sum, g) => sum + g.rows.length, 0);
+    const maxWithSignature = getMaxForPage(lastIdx) - signatureReserveRows;
+
+    if (lastPageRowCount > maxWithSignature) {
+      if (lastPage.length > 1) {
+        const movedGroup = lastPage.pop()!;
+        pages.push([movedGroup]);
+      } else {
+        // Single large group filled the last page; add a dedicated signature page
+        pages.push([]);
+      }
+    }
+
+    return pages;
+  }, [rekap.groups, paperSize]);
 
   const caborsToRender =
     docType === 'laporan-all'
@@ -191,101 +264,145 @@ export default function PrestasiDocumentPreview({
       }}
     >
       {/* ===================================================================== */}
-      {/* DOKUMEN 1: REKAP PENCAPAIAN CABANG OLAHRAGA (SEMUA CABOR)             */}
+      {/* DOKUMEN 1: REKAP PENCAPAIAN CABANG OLAHRAGA (DIPISAH PER A4/F4)       */}
       {/* ===================================================================== */}
-      {docType === 'rekap' && (
-        <div
-          className="prestasi-paper bg-white text-slate-900 shadow-xl print:shadow-none mx-auto"
-          style={{
-            width: `${paperWidthMm}mm`,
-            minHeight: `${paperMinHeightMm}mm`,
-            padding: '14mm 15mm',
-            fontFamily: 'Arial, Helvetica, sans-serif',
-          }}
-        >
-          <DocumentKopHeader kop={kop} />
+      {docType === 'rekap' &&
+        rekapPages.map((pageGroups, pageIdx) => {
+          const isFirstPage = pageIdx === 0;
+          const isLastPage = pageIdx === rekapPages.length - 1;
 
-          {/* Judul Dokumen */}
-          <div className="text-center mb-4">
-            <h1 className="text-[14px] font-extrabold uppercase tracking-wide text-slate-900">
-              {docMeta.rekapTitle || 'REKAP PENCAPAIAN CABANG OLAHRAGA'}
-            </h1>
-            <h2 className="text-[12px] font-bold uppercase text-slate-800 mt-0.5">
-              {payload.event.shortName}
-            </h2>
-            {docMeta.subtitle && (
-              <p className="text-[10px] font-semibold uppercase text-slate-500 mt-1">
-                {docMeta.subtitle}
-              </p>
-            )}
-          </div>
-
-          {/* Tabel Rekap */}
-          <table className="w-full border-collapse text-[10.5px] text-slate-800">
-            <thead>
-              <tr className="bg-slate-200/80 text-slate-900 font-bold border-y border-slate-300">
-                <th className="py-1.5 px-2.5 text-left w-[22%]">Cabor</th>
-                <th className="py-1.5 px-2.5 text-left w-[38%]">Nomor Pertandingan</th>
-                <th className="py-1.5 px-2 text-center w-[10%]">Emas</th>
-                <th className="py-1.5 px-2 text-center w-[10%]">Perak</th>
-                <th className="py-1.5 px-2 text-center w-[10%]">Perunggu</th>
-                <th className="py-1.5 px-2 text-center w-[10%]">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rekap.groups.map((group) =>
-                group.rows.map((row, rowIdx) => (
-                  <tr
-                    key={`${group.cabor}-${row.matchClass}-${rowIdx}`}
-                    className={`border-b ${
-                      rowIdx === group.rows.length - 1
-                        ? 'border-slate-300'
-                        : 'border-slate-200/70'
-                    }`}
-                  >
-                    {rowIdx === 0 && (
-                      <td
-                        rowSpan={group.rows.length}
-                        className="py-1.5 px-2.5 font-bold text-slate-900 align-middle bg-slate-50/60 border-r border-slate-200/70"
-                      >
-                        {group.cabor}
-                      </td>
-                    )}
-                    <td className="py-1 px-2.5 text-slate-800">{row.matchClass}</td>
-                    <td className="py-1 px-2 text-center">{row.emas > 0 ? row.emas : '-'}</td>
-                    <td className="py-1 px-2 text-center">{row.perak > 0 ? row.perak : '-'}</td>
-                    <td className="py-1 px-2 text-center">{row.perunggu > 0 ? row.perunggu : '-'}</td>
-                    <td className="py-1 px-2 text-center font-semibold">{row.total}</td>
-                  </tr>
-                ))
+          return (
+            <React.Fragment key={`rekap-page-${pageIdx}`}>
+              {rekapPages.length > 1 && (
+                <div className="print:hidden text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Halaman {pageIdx + 1} dari {rekapPages.length} — Rekap Pencapaian Cabor
+                </div>
               )}
+              <div
+                className={`prestasi-paper bg-white text-slate-900 shadow-xl print:shadow-none mx-auto flex flex-col justify-between ${
+                  !isLastPage ? 'prestasi-page-break' : ''
+                }`}
+                style={{
+                  width: `${paperWidthMm}mm`,
+                  minHeight: `${paperMinHeightMm}mm`,
+                  padding: '14mm 15mm',
+                  fontFamily: 'Arial, Helvetica, sans-serif',
+                }}
+              >
+                <div>
+                  {isFirstPage ? (
+                    <>
+                      <DocumentKopHeader kop={kop} />
 
-              {/* Grand Total Row */}
-              <tr className="bg-slate-200/80 font-bold text-slate-900 border-y border-slate-400">
-                <td colSpan={2} className="py-1.5 px-2.5 uppercase">
-                  TOTAL {rekap.totals.totalCabors} CABOR
-                </td>
-                <td className="py-1.5 px-2 text-center">{rekap.totals.emas}</td>
-                <td className="py-1.5 px-2 text-center">{rekap.totals.perak}</td>
-                <td className="py-1.5 px-2 text-center">{rekap.totals.perunggu}</td>
-                <td className="py-1.5 px-2 text-center">{rekap.totals.total}</td>
-              </tr>
-            </tbody>
-          </table>
+                      {/* Judul Dokumen */}
+                      <div className="text-center mb-4">
+                        <h1 className="text-[14px] font-extrabold uppercase tracking-wide text-slate-900">
+                          {docMeta.rekapTitle || 'REKAP PENCAPAIAN CABANG OLAHRAGA'}
+                        </h1>
+                        <h2 className="text-[12px] font-bold uppercase text-slate-800 mt-0.5">
+                          {payload.event.shortName}
+                        </h2>
+                        {cleanSubtitle && (
+                          <p className="text-[10px] font-semibold uppercase text-slate-500 mt-1">
+                            {cleanSubtitle}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between border-b border-slate-300 pb-2 mb-3 text-[10px] text-slate-600">
+                      <span className="font-bold uppercase text-slate-800">
+                        {docMeta.rekapTitle || 'REKAP PENCAPAIAN CABANG OLAHRAGA'} — {payload.event.shortName}
+                      </span>
+                      <span>
+                        Halaman {pageIdx + 1} dari {rekapPages.length}
+                      </span>
+                    </div>
+                  )}
 
-          {/* Footnote */}
-          {docMeta.rekapFootnote && (
-            <p className="text-[9.5px] text-slate-600 mt-2">
-              {docMeta.rekapFootnote}
-            </p>
-          )}
+                  {/* Tabel Rekap */}
+                  {(pageGroups.length > 0 || isLastPage) && (
+                    <table className="w-full border-collapse text-[10.5px] text-slate-800">
+                      <thead>
+                        <tr className="bg-slate-200/80 text-slate-900 font-bold border-y border-slate-300">
+                          <th className="py-1.5 px-2.5 text-left w-[22%]">Cabor</th>
+                          <th className="py-1.5 px-2.5 text-left w-[38%]">Nomor Pertandingan</th>
+                          <th className="py-1.5 px-2 text-center w-[10%]">Emas</th>
+                          <th className="py-1.5 px-2 text-center w-[10%]">Perak</th>
+                          <th className="py-1.5 px-2 text-center w-[10%]">Perunggu</th>
+                          <th className="py-1.5 px-2 text-center w-[10%]">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageGroups.map((group) =>
+                          group.rows.map((row, rowIdx) => (
+                            <tr
+                              key={`${group.cabor}-${row.matchClass}-${rowIdx}`}
+                              className={`border-b ${
+                                rowIdx === group.rows.length - 1
+                                  ? 'border-slate-300'
+                                  : 'border-slate-200/70'
+                              }`}
+                            >
+                              {rowIdx === 0 && (
+                                <td
+                                  rowSpan={group.rows.length}
+                                  className="py-1.5 px-2.5 font-bold text-slate-900 align-middle bg-slate-50/60 border-r border-slate-200/70"
+                                >
+                                  {group.cabor}
+                                </td>
+                              )}
+                              <td className="py-1 px-2.5 text-slate-800">{row.matchClass}</td>
+                              <td className="py-1 px-2 text-center">{row.emas > 0 ? row.emas : '-'}</td>
+                              <td className="py-1 px-2 text-center">{row.perak > 0 ? row.perak : '-'}</td>
+                              <td className="py-1 px-2 text-center">{row.perunggu > 0 ? row.perunggu : '-'}</td>
+                              <td className="py-1 px-2 text-center font-semibold">{row.total}</td>
+                            </tr>
+                          ))
+                        )}
 
-          <DocumentSignatureBlock
-            signerLeft={signerLeft}
-            signerRight={signerRight}
-          />
-        </div>
-      )}
+                        {/* Grand Total Row (Hanya di halaman terakhir) */}
+                        {isLastPage && (
+                          <tr className="bg-slate-200/80 font-bold text-slate-900 border-y border-slate-400">
+                            <td colSpan={2} className="py-1.5 px-2.5 uppercase">
+                              TOTAL {rekap.totals.totalCabors} CABOR
+                            </td>
+                            <td className="py-1.5 px-2 text-center">{rekap.totals.emas}</td>
+                            <td className="py-1.5 px-2 text-center">{rekap.totals.perak}</td>
+                            <td className="py-1.5 px-2 text-center">{rekap.totals.perunggu}</td>
+                            <td className="py-1.5 px-2 text-center">{rekap.totals.total}</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  )}
+
+                  {/* Footnote & Tanda Tangan hanya di halaman terakhir */}
+                  {isLastPage && (
+                    <>
+                      {docMeta.rekapFootnote && (
+                        <p className="text-[9.5px] text-slate-600 mt-2">
+                          {docMeta.rekapFootnote}
+                        </p>
+                      )}
+
+                      <DocumentSignatureBlock
+                        signerLeft={signerLeft}
+                        signerRight={signerRight}
+                      />
+                    </>
+                  )}
+                </div>
+
+                {rekapPages.length > 1 && (
+                  <div className="text-right text-[9px] text-slate-400 pt-2">
+                    Halaman {pageIdx + 1} / {rekapPages.length}
+                  </div>
+                )}
+              </div>
+            </React.Fragment>
+          );
+        })}
 
       {/* ===================================================================== */}
       {/* DOKUMEN 2 & 3: LAPORAN PENCAPAIAN PER CABOR (DETAIL ATLET)            */}
@@ -324,9 +441,9 @@ export default function PrestasiDocumentPreview({
                   <h2 className="text-[12px] font-bold uppercase text-slate-800 mt-0.5">
                     {payload.event.shortName}
                   </h2>
-                  {docMeta.subtitle && (
+                  {cleanSubtitle && (
                     <p className="text-[10px] font-semibold uppercase text-slate-500 mt-1">
-                      {docMeta.subtitle}
+                      {cleanSubtitle}
                     </p>
                   )}
                 </div>
