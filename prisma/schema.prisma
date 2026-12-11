@@ -442,5 +442,30 @@ model Letter {
   @@index([kopId])
 }
 
+// ==========================================
+// LAPORAN & REKAP PRESTASI (JSON IMPORT)
+// ==========================================
+
+model PrestasiReport {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  title         String
+  shortName     String
+  year          Int
+  level         String   @default("Provinsi")
+  status        String   @default("Selesai")
+  isPublished   Boolean  @default(true)
+  isFeatured    Boolean  @default(false)
+  payload       Json     // Full imported JSON: { event, document, cabors }
+  kopId         String?
+  signerLeftId  String?
+  signerRightId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([year])
+  @@index([isPublished])
+}
+
 
 

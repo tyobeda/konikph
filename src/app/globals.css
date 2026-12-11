@@ -24,6 +24,12 @@
   --animate-fadeIn: fadeIn 0.2s ease-out;
 }
 
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -178,6 +184,26 @@ html.dark body,
   font-style: italic;
   text-align: center;
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .prestasi-print-root {
+    transform: none !important;
+  }
+  .prestasi-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+}
+
 
 
 

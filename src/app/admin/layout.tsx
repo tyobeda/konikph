@@ -59,6 +59,7 @@ export default function AdminLayout({
     { label: 'Dashboard Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'Analisis Pengunjung', href: '/admin/analytics', icon: BarChart3 },
     { label: 'Profil & Pengurus', href: '/admin/profil', icon: Award },
+    { label: 'Laporan & Prestasi', href: '/admin/prestasi', icon: Trophy },
     { label: 'File & Berkas Atlet', href: '/admin/atlet', icon: FolderCheck },
     { label: 'Manajemen Surat', href: '/admin/surat', icon: Mail },
     { label: 'Kelola Berita', href: '/admin/berita', icon: Newspaper },
@@ -81,7 +82,7 @@ export default function AdminLayout({
     <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0B0F17] flex flex-col md:flex-row font-sans">
       
       {/* 📱 MOBILE STICKY HEADER WITH BURGER MENU */}
-      <header className="md:hidden sticky top-0 z-50 bg-[#1E293B] text-white px-4 py-3 flex items-center justify-between shadow-md border-b border-slate-700/60">
+      <header className="md:hidden print:hidden sticky top-0 z-50 bg-[#1E293B] text-white px-4 py-3 flex items-center justify-between shadow-md border-b border-slate-700/60">
         <Link href="/admin" className="flex items-center gap-2 min-h-[28px]">
           {!isMounted || !isSettingsLoaded ? (
             <div className="h-6 w-20 bg-slate-800 animate-pulse rounded" />
@@ -215,7 +216,7 @@ export default function AdminLayout({
       </aside>
 
       {/* 🖥️ DESKTOP PERSISTENT STICKY SIDEBAR (Hidden on Mobile) */}
-      <aside className="hidden md:flex w-64 h-screen sticky top-0 bg-[#1E293B] text-white flex-col shrink-0 justify-between z-40">
+      <aside className="hidden md:flex print:hidden w-64 h-screen sticky top-0 bg-[#1E293B] text-white flex-col shrink-0 justify-between z-40">
         <div className="flex flex-col min-h-0 flex-1">
           {/* Brand Area */}
           <div className="p-5 border-b border-slate-700/60 flex items-center justify-between shrink-0">
@@ -291,7 +292,7 @@ export default function AdminLayout({
       </aside>
 
       {/* Dynamic Content View */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto print:p-0 print:overflow-visible">
         {children}
       </main>
     </div>

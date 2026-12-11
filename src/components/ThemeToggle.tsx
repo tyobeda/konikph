@@ -72,7 +72,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       >
         {options.map((opt) => {
           const Icon = opt.icon;
-          const isSelected = theme === opt.key;
+          const isSelected = mounted && theme === opt.key;
           return (
             <button
               key={opt.key}

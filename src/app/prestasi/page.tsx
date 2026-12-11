@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -22,16 +22,43 @@ import {
   SlidersHorizontal,
   ExternalLink
 } from 'lucide-react';
-import { PRESTASI_RECORDS, TOURNAMENT_EVENTS, PrestasiRecord } from '@/lib/prestasiData';
+import type { PrestasiRecord, TournamentEvent } from '@/lib/prestasiData';
 import { CABOR_LIST } from '@/lib/data';
 
 export default function PrestasiDirectoryPage() {
+  const [records, setRecords] = useState<PrestasiRecord[]>([]);
+  const [events, setEvents] = useState<TournamentEvent[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/prestasi')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.records) && Array.isArray(data.events)) {
+          setRecords(data.records);
+          setEvents(data.events);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsLoaded(true));
+  }, []);
+
   const [participantFilter, setParticipantFilter] = useState<'Semua' | 'Perseorangan' | 'Tim'>('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMedal, setSelectedMedal] = useState<string>('Semua');
   const [selectedCabor, setSelectedCabor] = useState<string>('Semua');
   const [selectedYear, setSelectedYear] = useState<string>('Semua');
   const [selectedLevel, setSelectedLevel] = useState<string>('Semua');
+
+  const caborOptions = useMemo(() => {
+    const set = new Set<string>(CABOR_LIST.filter((c) => c !== 'KONI (Umum)'));
+    records.forEach((r) => {
+      if (r.cabor) set.add(r.cabor);
+    });
+    return Array.from(set);
+  }, [records]);
+
+  const featuredEvent = events[0] || null;
 
   // Overall Statistics
   const stats = useMemo(() => {
@@ -41,7 +68,7 @@ export default function PrestasiDirectoryPage() {
     let individual = 0;
     let team = 0;
 
-    PRESTASI_RECORDS.forEach((rec) => {
+    records.forEach((rec) => {
       if (rec.medal === 'Emas') gold++;
       if (rec.medal === 'Perak') silver++;
       if (rec.medal === 'Perunggu') bronze++;
@@ -50,14 +77,14 @@ export default function PrestasiDirectoryPage() {
     });
 
     return {
-      total: PRESTASI_RECORDS.length,
+      total: records.length,
       gold,
       silver,
       bronze,
       individual,
       team,
     };
-  }, []);
+  }, [records]);
 
   // Top 5 Most Accomplished Cabor
   const top5Cabor = useMemo(() => {
@@ -73,7 +100,7 @@ export default function PrestasiDirectoryPage() {
       }
     > = {};
 
-    PRESTASI_RECORDS.forEach((rec) => {
+    records.forEach((rec) => {
       if (!tally[rec.cabor]) {
         tally[rec.cabor] = {
           cabor: rec.cabor,
@@ -94,11 +121,11 @@ export default function PrestasiDirectoryPage() {
     return Object.values(tally)
       .sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze || b.total - a.total)
       .slice(0, 5);
-  }, []);
+  }, [records]);
 
   // Filtered Records
   const filteredRecords = useMemo(() => {
-    return PRESTASI_RECORDS.filter((item) => {
+    return records.filter((item) => {
       // Type (Perseorangan vs Tim)
       if (participantFilter !== 'Semua' && item.participantType !== participantFilter) {
         return false;
@@ -135,8 +162,12 @@ export default function PrestasiDirectoryPage() {
       }
 
       return true;
-    });
-  }, [participantFilter, selectedMedal, selectedCabor, selectedYear, selectedLevel, searchQuery]);
+    }).sort(
+      (a, b) =>
+        a.cabor.localeCompare(b.cabor, 'id') ||
+        a.matchClass.localeCompare(b.matchClass, 'id')
+    );
+  }, [records, participantFilter, selectedMedal, selectedCabor, selectedYear, selectedLevel, searchQuery]);
 
   // Reset Filters
   const handleResetFilters = () => {
@@ -320,7 +351,8 @@ export default function PrestasiDirectoryPage() {
           </div>
         </section>
 
-        {/* Featured Tournament Banner (Link to Specific Event Klasemen /porprovxbengkulu) */}
+        {/* Featured Tournament Banner (Link to Specific Event Klasemen) */}
+        {featuredEvent && (
         <div className="mb-8 bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-2xl p-5 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
@@ -331,22 +363,23 @@ export default function PrestasiDirectoryPage() {
                 <span className="bg-white text-red-600 text-[10px] font-black uppercase px-2 py-0.5 rounded-md">
                   Ajang Utama
                 </span>
-                <span className="text-xs font-bold text-white/90">PORPROV X Bengkulu 2026</span>
+                <span className="text-xs font-bold text-white/90">{featuredEvent.shortName}</span>
               </div>
               <h3 className="text-base sm:text-lg font-black mt-0.5">
-                Lihat Rekap Klasemen & Rincian Medali PORPROV X Bengkulu
+                Lihat Rekap Klasemen & Rincian Medali {featuredEvent.shortName}
               </h3>
             </div>
           </div>
 
           <Link
-            href="/prestasi/porprovxbengkulu"
+            href={`/prestasi/${featuredEvent.slug}`}
             className="px-5 py-2.5 bg-white hover:bg-gray-100 text-red-600 rounded-xl font-bold text-xs transition-all shadow-sm flex items-center gap-1.5 shrink-0 self-end md:self-center"
           >
-            <span>Buka Halaman PORPROV</span>
+            <span>Buka Halaman {featuredEvent.shortName}</span>
             <ArrowRight size={14} />
           </Link>
         </div>
+        )}
 
         {/* ── Main Section: Filter Tabs (Semua / Perseorangan / Tim) ── */}
         <section id="daftar-rekam-prestasi" className="space-y-6 scroll-mt-24">
@@ -359,7 +392,7 @@ export default function PrestasiDirectoryPage() {
                 <span>Daftar Rekam Prestasi Cabor</span>
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Menampilkan {filteredRecords.length} dari total {PRESTASI_RECORDS.length} riwayat prestasi
+                Menampilkan {filteredRecords.length} dari total {records.length} riwayat prestasi
               </p>
             </div>
 
@@ -427,7 +460,7 @@ export default function PrestasiDirectoryPage() {
                   className="w-full bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900 dark:text-white focus:outline-none focus:border-red-600"
                 >
                   <option value="Semua">Semua Cabor</option>
-                  {CABOR_LIST.filter((c) => c !== 'KONI (Umum)').map((c) => (
+                  {caborOptions.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
@@ -487,7 +520,7 @@ export default function PrestasiDirectoryPage() {
             )}
           </div>
 
-          {/* Records Grid */}
+          {/* Records Table */}
           {filteredRecords.length === 0 ? (
             <div className="bg-white dark:bg-[#111622] rounded-3xl border border-dashed border-gray-200 dark:border-gray-800 p-12 text-center text-gray-500">
               <Trophy size={48} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
@@ -506,114 +539,88 @@ export default function PrestasiDirectoryPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredRecords.map((item) => {
-                const isGold = item.medal === 'Emas';
-                const isSilver = item.medal === 'Perak';
-                const isTeam = item.participantType === 'Tim';
+            <div className="bg-white dark:bg-[#111622] rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-xs p-2.5 sm:p-6 w-full">
+              <table className="w-full table-fixed text-left text-[9.5px] sm:text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 uppercase text-[8.5px] sm:text-[11px] font-bold">
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 text-center w-[7%]">No</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 w-[19%]">Atlet / Tim</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 w-[15%]">Cabor</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 w-[20%]">Nomor</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 w-[13%]">Ajang</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 text-center w-[10%]">Kat.</th>
+                    <th className="py-2 sm:py-3 px-1 sm:px-3 text-center w-[16%]">Medali</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60 font-medium">
+                  {filteredRecords.map((item, idx) => {
+                    const isGold = item.medal === 'Emas';
+                    const isSilver = item.medal === 'Perak';
+                    const isTeam = item.participantType === 'Tim';
 
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-white dark:bg-[#111622] rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-xs hover:border-red-500/40 hover:shadow-md transition-all p-5 flex flex-col justify-between group"
-                  >
-                    <div>
-                      {/* Top Header: Medal Badge & Participant Type Badge */}
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                            isGold
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/40'
-                              : isSilver
-                              ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/40'
-                              : 'bg-amber-900/10 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-800/40'
-                          }`}
-                        >
-                          <Medal size={14} />
-                          <span>Medali {item.medal}</span>
-                        </span>
-
-                        {/* Type Badge: Tim or Perseorangan */}
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
-                            isTeam
-                              ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40'
-                              : 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40'
-                          }`}
-                        >
-                          {isTeam ? <Users size={12} /> : <User size={12} />}
-                          <span>{item.participantType}</span>
-                        </span>
-                      </div>
-
-                      {/* Athlete / Team Name */}
-                      <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-tight group-hover:text-red-600 transition-colors">
-                        {item.name}
-                      </h3>
-
-                      {/* Cabor Name */}
-                      <p className="text-xs font-bold text-red-600 dark:text-red-400 mt-1">
-                        {item.cabor}
-                      </p>
-
-                      {/* Event Details */}
-                      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800/60 space-y-1.5 text-xs">
-                        
-                        {/* Event Link if slug exists */}
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-gray-800 dark:text-gray-200 line-clamp-1">
-                            {item.event}
-                          </span>
-                          {item.eventSlug && (
+                    return (
+                      <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                        <td className="py-2 sm:py-3 px-1 sm:px-3 text-center text-gray-400 font-bold align-top">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2 sm:py-3 px-1 sm:px-3 break-words align-top">
+                          <div className="font-bold text-gray-900 dark:text-white leading-tight">{item.name}</div>
+                          {isTeam && item.teamMembers && item.teamMembers.length > 0 && (
+                            <div className="text-[8.5px] sm:text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">
+                              Tim: {item.teamMembers.join(', ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 sm:py-3 px-1 sm:px-3 font-semibold text-red-600 dark:text-red-400 break-words align-top leading-tight">
+                          {item.cabor}
+                        </td>
+                        <td className="py-2 sm:py-3 px-1 sm:px-3 text-gray-700 dark:text-gray-300 break-words align-top leading-tight">
+                          {item.matchClass}
+                        </td>
+                        <td className="py-2 sm:py-3 px-1 sm:px-3 break-words align-top leading-tight">
+                          {item.eventSlug ? (
                             <Link
                               href={`/prestasi/${item.eventSlug}`}
-                              className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline flex items-center gap-0.5 shrink-0"
-                              title="Lihat Rekap Kejuaraan"
+                              className="font-semibold text-gray-800 dark:text-gray-200 hover:text-red-600 dark:hover:text-red-400 inline-flex items-center gap-0.5 sm:gap-1"
                             >
-                              <span>Lihat Event</span>
-                              <ExternalLink size={10} />
+                              <span>{item.event}</span>
+                              <ExternalLink size={10} className="hidden sm:inline shrink-0" />
                             </Link>
+                          ) : (
+                            <span className="text-gray-700 dark:text-gray-300">{item.event}</span>
                           )}
-                        </div>
-
-                        {/* Match Class / Number */}
-                        <p className="text-gray-600 dark:text-gray-400 font-medium">
-                          Nomor: <strong className="text-gray-900 dark:text-gray-200">{item.matchClass}</strong>
-                        </p>
-
-                        {/* If Team, list members */}
-                        {isTeam && item.teamMembers && item.teamMembers.length > 0 && (
-                          <div className="pt-1">
-                            <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">
-                              Anggota Tim:
-                            </span>
-                            <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed bg-gray-50 dark:bg-gray-800/50 p-2 rounded-xl border border-gray-100 dark:border-gray-800">
-                              {item.teamMembers.join(', ')}
-                            </p>
-                          </div>
-                        )}
-
-                        {/* Notes */}
-                        {item.notes && (
-                          <p className="text-[11px] text-gray-400 dark:text-gray-500 italic pt-1 line-clamp-2">
-                            "{item.notes}"
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Footer Info: Level, Location & Year */}
-                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800/60 flex items-center justify-between text-[11px] text-gray-400">
-                      <span className="font-semibold text-gray-600 dark:text-gray-400">
-                        Tingkat {item.level}
-                      </span>
-                      <span className="font-mono font-bold text-gray-800 dark:text-gray-200">
-                        {item.year}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+                        </td>
+                        <td className="py-2 sm:py-3 px-0.5 sm:px-3 text-center align-top">
+                          <span
+                            className={`inline-flex items-center justify-center gap-0.5 sm:gap-1 text-[8px] sm:text-[11px] font-bold px-1 sm:px-2.5 py-0.5 rounded-md ${
+                              isTeam
+                                ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40'
+                                : 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40'
+                            }`}
+                          >
+                            {isTeam ? <Users size={10} className="hidden sm:inline" /> : <User size={10} className="hidden sm:inline" />}
+                            <span>{isTeam ? 'Tim' : 'Indiv.'}</span>
+                          </span>
+                        </td>
+                        <td className="py-2 sm:py-3 px-0.5 sm:px-3 text-center align-top">
+                          <span
+                            className={`inline-flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[7px] sm:text-[11px] font-extrabold uppercase tracking-tighter sm:tracking-normal whitespace-nowrap ${
+                              isGold
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/40'
+                                : isSilver
+                                ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/40'
+                                : 'bg-amber-900/10 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-800/40'
+                            }`}
+                          >
+                            <Medal size={11} className="hidden sm:inline" />
+                            <span>{item.medal}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </section>
